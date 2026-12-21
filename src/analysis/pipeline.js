@@ -272,22 +272,47 @@ function analyzeOperationalRisk(prContext, jsmResult) {
     return { status: jsmResult.status, summary: 'JSM data unavailable.', findings };
   }
 
+  const severityByPriority = {
+    highest: 'High',
+    critical: 'High',
+    p1: 'High',
+    high: 'High',
+    p2: 'High',
+    medium: 'Medium',
+    p3: 'Medium',
+    low: 'Low',
+    lowest: 'Low',
+  };
+
   if (jsmResult.relevantIncidents.length > 0) {
     for (const inc of jsmResult.relevantIncidents) {
+      const priorityKey = (inc.priority || '').toLowerCase();
+      const mappedSeverity = severityByPriority[priorityKey] || 'High';
+      const matchedFiles =
+        Array.isArray(inc.matchedFiles) && inc.matchedFiles.length > 0
+          ? inc.matchedFiles
+          : changedPaths.slice(0, 5);
+      const matchedKeywordsText =
+        Array.isArray(inc.matchedKeywords) && inc.matchedKeywords.length > 0
+          ? ` | Matched keywords: ${inc.matchedKeywords.join(', ')}`
+          : '';
+
       findings.push(
         createFinding({
           id: `OPS-INCIDENT-${inc.key}`,
           dimension: 'operational-risk',
-          severity: 'High',
+          severity: mappedSeverity,
           title: `Active incident ${inc.key} may affect this PR`,
           explanation: `Unresolved incident "${inc.summary}" (Status: ${inc.status || 'Open'}, Priority: ${inc.priority || 'Unspecified'}) overlaps with this PR.`,
-          evidence: inc.relevanceReasons.join('; '),
+          evidence: `${(inc.relevanceReasons || []).join('; ')}${matchedKeywordsText}`,
           sourceSystem: 'JSM',
           sourceRecordId: inc.key,
           sourceUrl: inc.url,
-          affectedFilePaths: changedPaths.slice(0, 5),
-          recommendation: 'Coordinate with the incident commander before merging changes to affected services.',
-          confidence: 'high',
+          affectedFilePaths: matchedFiles,
+          recommendation:
+            inc.recommendation ||
+            'Coordinate with the incident commander before merging changes to affected services.',
+          confidence: (inc.confidence || 'high').toLowerCase(),
           analysisStatus: 'evaluated',
         })
       );
@@ -299,7 +324,7 @@ function analyzeOperationalRisk(prContext, jsmResult) {
         dimension: 'operational-risk',
         severity: 'Informational',
         title: 'No active JSM incidents matched this PR',
-        explanation: `Checked ${jsmResult.activeIncidents.length} active incident(s) and ${jsmResult.serviceDesks.length} service desk(s); none matched this PR's components or repository.`,
+        explanation: `Checked ${jsmResult.activeIncidents.length} active incident(s) and ${jsmResult.serviceDesks.length} service desk(s); none matched this PR's changed files, labels, components, title, or repository.`,
         sourceSystem: 'JSM',
         recommendation: 'Proceed with standard deployment checks.',
         confidence: 'medium',
@@ -308,9 +333,11 @@ function analyzeOperationalRisk(prContext, jsmResult) {
     );
   }
 
+  const risk = jsmResult.operationalRisk || { riskScore: 0, level: 'LOW', summary: '' };
+
   return {
     status: 'evaluated',
-    summary: `Checked ${jsmResult.activeIncidents.length} active incident(s).`,
+    summary: `Checked ${jsmResult.activeIncidents.length} active incident(s) • Risk: ${risk.riskScore}/100 (${risk.level}).${risk.summary ? ` ${risk.summary}` : ''}`,
     findings,
   };
 }
