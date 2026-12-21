@@ -159,6 +159,41 @@ test('getJiraIssues handles valid, invalid, and inaccessible issues', async () =
   assert.equal(res.errors.length, 1);
 });
 
+test('getJiraIssues fetches all fields and extracts custom-field acceptance criteria', async () => {
+  let requestedUrl = '';
+
+  const client = createMockApiClient({
+    jiraHandler: async (url) => {
+      requestedUrl = url;
+
+      return jsonResponse({
+        key: 'PROJ-25',
+        id: '10025',
+        fields: {
+          summary: 'Validate authentication',
+          description: 'Implement token validation.',
+          customfield_10001: 'The service must reject invalid tokens.',
+          status: { name: 'To Do' },
+          issuetype: { name: 'Story' },
+          priority: { name: 'High' },
+          labels: [],
+          components: [],
+        },
+      });
+    },
+  });
+
+  const result = await getJiraIssues(client, [{ key: 'PROJ-25' }]);
+
+  assert.ok(requestedUrl.includes('fields=*all'));
+  assert.equal(result.status, 'connected');
+  assert.equal(result.issues.length, 1);
+  assert.deepEqual(
+    result.issues[0].acceptanceCriteria,
+    ['The service must reject invalid tokens.']
+  );
+});
+
 test('publishPullRequestComment creates new comment and updates existing PRISM comment without duplicates', async () => {
   let methodUsed = null;
   const clientCreate = createMockApiClient({
@@ -318,4 +353,150 @@ test('runPrismAnalysis computes HIGH CONFIDENCE when all 3 integrations succeed 
   assert.equal(analysis.shipConfidence.connectedCount, 3);
   assert.equal(analysis.shipConfidence.level, 'high');
   assert.deepEqual(analysis.shipConfidence.availableIntegrations, ['jira', 'confluence', 'jsm']);
+});
+
+function createArchitectureAnalysisClient({ diffText, confluenceHtml }) {
+  return createMockApiClient({
+    bitbucketHandler: async (url) => {
+      if (url.endsWith('/pullrequests/22')) {
+        return jsonResponse({
+          id: 22,
+          title: 'Implement token bucket rate limiter',
+          description: 'Update API request handling with token bucket rate limiting.',
+          state: 'OPEN',
+          source: { branch: { name: 'feature/token-bucket' } },
+          destination: {
+            branch: { name: 'main' },
+            repository: { name: 'api', full_name: 'acme/api' },
+          },
+        });
+      }
+
+      if (url.includes('/diffstat')) {
+        return jsonResponse({
+          values: [
+            {
+              status: 'modified',
+              new: { path: 'src/rateLimiter.js', type: 'commit_file' },
+            },
+          ],
+        });
+      }
+
+      if (url.includes('/diff')) return textResponse(diffText);
+      if (url.includes('/commits')) {
+        return jsonResponse({ values: [{ hash: 'arch22', message: 'Implement token bucket' }] });
+      }
+
+      return jsonResponse({}, 404);
+    },
+
+    jiraHandler: async (url) => {
+      if (url.includes('/rest/servicedeskapi/servicedesk')) {
+        return jsonResponse({ values: [{ id: '1', projectKey: 'OPS' }] });
+      }
+      if (url.includes('/rest/api/3/search/jql')) return jsonResponse({ issues: [] });
+      return jsonResponse({}, 404);
+    },
+
+    confluenceHandler: async () =>
+      jsonResponse({
+        _links: { base: 'https://acme.atlassian.net/wiki' },
+        results: [
+          {
+            id: 'ARCH-22',
+            title: 'ADR-22 Token Bucket Rate Limiting',
+            space: { key: 'ENG', name: 'Engineering' },
+            body: { storage: { value: confluenceHtml } },
+            _links: { webui: '/pages/ARCH-22' },
+          },
+        ],
+      }),
+  });
+}
+
+test('architecture check flags a possible review when added code overlaps an explicit Confluence rule', async () => {
+  const diffText = [
+    'diff --git a/src/rateLimiter.js b/src/rateLimiter.js',
+    '@@ -0,0 +1,1 @@',
+    '+const tokenBucket = "token bucket rate limiter";',
+  ].join('\n');
+
+  const client = createArchitectureAnalysisClient({
+    diffText,
+    confluenceHtml: '<p>The API must use token bucket rate limiting for incoming requests.</p>',
+  });
+
+  const analysis = await runPrismAnalysis(client, {
+    workspaceUuid: '{ws}',
+    repositoryUuid: '{repo}',
+    pullRequestId: 22,
+  });
+
+  const architecture = analysis.dimensions.find((dimension) => dimension.id === 'architecture-check');
+  const reviewFinding = analysis.findings.find(
+    (finding) => finding.title === 'Architecture guidance needs review'
+  );
+
+  assert.ok(architecture);
+  assert.equal(architecture.status, 'evaluated');
+  assert.ok(reviewFinding);
+  assert.equal(reviewFinding.severity, 'Medium');
+  assert.equal(reviewFinding.confidence, 'low');
+  assert.ok(reviewFinding.evidence.includes('token'));
+  assert.ok(reviewFinding.explanation.includes('not a confirmed architecture violation'));
+});
+
+test('architecture check does not claim compliance when no added code line matches an explicit Confluence rule', async () => {
+  const diffText = [
+    'diff --git a/src/rateLimiter.js b/src/rateLimiter.js',
+    '@@ -0,0 +1,1 @@',
+    '+export const databaseConnection = createDatabaseConnection();',
+  ].join('\n');
+
+  const client = createArchitectureAnalysisClient({
+    diffText,
+    confluenceHtml: '<p>The API must use token bucket rate limiting for incoming requests.</p>',
+  });
+
+  const analysis = await runPrismAnalysis(client, {
+    workspaceUuid: '{ws}',
+    repositoryUuid: '{repo}',
+    pullRequestId: 22,
+  });
+
+  const architecture = analysis.dimensions.find((dimension) => dimension.id === 'architecture-check');
+
+  assert.ok(architecture);
+  assert.equal(architecture.status, 'insufficient_context');
+  assert.ok(analysis.findings.some(
+    (finding) => finding.id === 'ARCH-COMPLIANCE-NOT-ESTABLISHED'
+  ));
+  assert.ok(!analysis.findings.some(
+    (finding) => finding.title === 'Architecture guidance needs review'
+  ));
+});
+
+test('architecture check reports insufficient context when explicit Confluence rules exist but the diff has no added lines', async () => {
+  const client = createArchitectureAnalysisClient({
+    diffText: '',
+    confluenceHtml: '<p>The API must use token bucket rate limiting for incoming requests.</p>',
+  });
+
+  const analysis = await runPrismAnalysis(client, {
+    workspaceUuid: '{ws}',
+    repositoryUuid: '{repo}',
+    pullRequestId: 22,
+  });
+
+  const architecture = analysis.dimensions.find((dimension) => dimension.id === 'architecture-check');
+
+  assert.ok(architecture);
+  assert.equal(architecture.status, 'insufficient_context');
+  assert.ok(analysis.findings.some(
+    (finding) => finding.id === 'ARCH-RULES-NO-DIFF-ARCH-22'
+  ));
+  assert.ok(analysis.findings.some(
+    (finding) => finding.id === 'ARCH-COMPLIANCE-NOT-ESTABLISHED'
+  ));
 });
