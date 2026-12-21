@@ -1,0 +1,24 @@
+modules:
+  bitbucket:repoPullRequestCard:
+    - key: bitbucket-pull-request-card
+      resource: main-custom-ui
+      resolver:
+        function: resolver
+      title: PRISM
+  function:
+    - key: resolver
+      handler: bitbucket-pull-request-card.handler
+resources:
+  - key: main-custom-ui
+    path: static/main-custom-ui/build
+permissions:
+  scopes:
+    - read:pullrequest:bitbucket
+    - write:pullrequest:bitbucket
+    - read:repository:bitbucket
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/90d10f7f-66b5-441c-8fd3-9352d2aa10b5

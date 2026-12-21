@@ -1,0 +1,541 @@
+/*
+  PRISM — App.css
+  Editorial engineering console: warm ivory, charcoal ink, cobalt and
+  vermilion accents, thin rules, square corners.
+
+  This is a real CSS file on purpose. Forge Custom UI blocks <style> tags and
+  style="" attributes written into the page, but it allows stylesheets that
+  are served from the app itself, which is what Vite builds from this file.
+*/
+
+/* The Bitbucket card is its own iframe, so painting the page background here
+   is safe and avoids a white strip around the PRISM panel. */
+html,
+body {
+  margin: 0;
+  background-color: #f7f2e7;
+}
+
+/* ---------- Design tokens ---------- */
+
+.prism-console {
+  --canvas: #f7f2e7;
+  --surface: #fdfbf6;
+  --inset: #efe9db;
+  --ink: #1b1a17;
+  --ink-2: #46443e;
+  --muted: #6a675e;
+  --rule: #ddd6c5;
+  --rule-strong: #c4bba5;
+  --cobalt: #1d4ed8;
+  --vermilion: #b93a15;
+  --risk-high: #b91c1c;
+  --risk-medium: #b45309;
+  --risk-low: #1d4ed8;
+  --risk-info: #6a675e;
+
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 14px;
+  background-color: var(--canvas);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+.prism-console *,
+.prism-console *::before,
+.prism-console *::after {
+  box-sizing: border-box;
+}
+
+.prism-console :focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 2px;
+}
+
+.prism-mono {
+  font-family: var(--mono);
+}
+
+/* ---------- A. Product header ---------- */
+
+.prism-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.prism-wordmark-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.prism-wordmark {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.12em;
+  color: var(--ink);
+}
+
+.prism-version {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.prism-descriptor {
+  margin: 3px 0 0;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--ink-2);
+}
+
+.prism-demo-tag {
+  padding: 2px 6px;
+  border: 1px solid var(--vermilion);
+  color: var(--vermilion);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* ---------- Section frame (shared) ---------- */
+
+.prism-confidence,
+.prism-dimensions,
+.prism-findings {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.prism-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-bottom: 8px;
+}
+
+.prism-section-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ink);
+}
+
+/* ---------- B. Ship confidence ---------- */
+
+.prism-state-badge {
+  padding: 2px 7px;
+  border: 1px solid #c98a12;
+  background-color: #fbefc9;
+  color: #7a3f00;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+/* Hatched segments read as "not verified", never as progress. */
+.prism-confidence-meter {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.prism-meter-segment {
+  height: 8px;
+  border: 1px solid var(--muted);
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 3px,
+    var(--rule-strong) 3px 4px
+  );
+}
+
+.prism-confidence-copy {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+/* ---------- C. Intelligence dimensions ---------- */
+
+.prism-dimension-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.prism-dimension {
+  padding: 10px 11px;
+  background-color: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--cobalt);
+}
+
+.prism-dimension:nth-child(2) {
+  border-left-color: var(--ink);
+}
+
+.prism-dimension--risk {
+  border-left-color: var(--vermilion);
+}
+
+/* Hover darkens only the thin outer rules, so the colored left rule stays. */
+.prism-dimension:hover {
+  border-top-color: var(--rule-strong);
+  border-right-color: var(--rule-strong);
+  border-bottom-color: var(--rule-strong);
+}
+
+.prism-dimension-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-bottom: 4px;
+}
+
+.prism-dimension-id {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.prism-dimension-num {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.prism-dimension-name {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+}
+
+.prism-dimension-status {
+  padding: 1px 6px;
+  border: 1px solid var(--rule-strong);
+  background-color: var(--inset);
+  color: var(--ink-2);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.prism-dimension-source {
+  margin-bottom: 4px;
+  color: var(--cobalt);
+  font-size: 10.5px;
+}
+
+.prism-dimension--risk .prism-dimension-source {
+  color: var(--vermilion);
+}
+
+.prism-dimension-desc {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.prism-dimension-slot {
+  padding-top: 6px;
+  border-top: 1px dashed var(--rule-strong);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* ---------- D. Findings and evidence ---------- */
+
+.prism-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 8px 0 10px;
+  padding: 6px 8px;
+  background-color: var(--surface);
+  border: 1px solid var(--rule);
+}
+
+.prism-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--ink-2);
+}
+
+.prism-legend-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+}
+
+.prism-legend-swatch--high { background-color: var(--risk-high); }
+.prism-legend-swatch--medium { background-color: var(--risk-medium); }
+.prism-legend-swatch--low { background-color: var(--risk-low); }
+.prism-legend-swatch--info { background-color: var(--risk-info); }
+
+.prism-findings-empty {
+  padding: 10px 12px;
+  background-color: var(--surface);
+  border: 1px dashed var(--rule-strong);
+}
+
+.prism-empty-title {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.prism-empty-copy {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.prism-empty-rule {
+  margin: 0;
+  padding-left: 8px;
+  border-left: 3px solid var(--vermilion);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--vermilion);
+}
+
+/* A real finding (rendered once analysis returns data) */
+
+.prism-finding-item {
+  margin-top: 8px;
+  padding: 10px;
+  background-color: var(--surface);
+  border: 1px solid var(--rule);
+}
+
+.prism-finding-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-bottom: 4px;
+}
+
+.prism-severity {
+  padding: 1px 5px;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.prism-severity--high { background-color: var(--risk-high); }
+.prism-severity--medium { background-color: var(--risk-medium); }
+.prism-severity--low { background-color: var(--risk-low); }
+.prism-severity--info { background-color: var(--risk-info); }
+
+.prism-finding-title {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.prism-finding-explanation {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.prism-finding-evidence {
+  margin: 0 0 6px;
+  padding: 6px;
+  background-color: var(--inset);
+  border: 1px solid var(--rule);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prism-finding-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.prism-finding-rec {
+  color: var(--ink-2);
+}
+
+.prism-finding-link,
+.prism-finding-link:visited {
+  color: var(--cobalt);
+  text-decoration: none;
+}
+
+.prism-finding-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---------- E. Human review footer ---------- */
+
+.prism-footer {
+  padding-top: 10px;
+}
+
+.prism-footer-text {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* ---------- Wider panels: confidence left, detail right ---------- */
+
+@media (min-width: 760px) {
+  .prism-console {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    column-gap: 28px;
+    align-items: start;
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  .prism-header,
+  .prism-footer {
+    grid-column: 1 / -1;
+  }
+
+  .prism-confidence {
+    grid-column: 1;
+    grid-row: 2 / span 2;
+    position: sticky;
+    top: 12px;
+    border-bottom: 0;
+  }
+
+  .prism-dimensions {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .prism-findings {
+    grid-column: 2;
+    grid-row: 3;
+  }
+}
+
+
+/* Pull Request Section & Publish Button */
+.prism-pr-section {
+  border: 1px solid #dfe1e6;
+  border-radius: 6px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  background: #ffffff;
+}
+
+.prism-publish-btn {
+  background: #0052cc;
+  color: #ffffff;
+  border: none;
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.prism-publish-btn:disabled {
+  background: #dfe1e6;
+  color: #6b778c;
+  cursor: not-allowed;
+}
+
+.prism-publish-feedback {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.prism-publish-feedback--ok {
+  background: #e3fcef;
+  color: #006644;
+}
+
+.prism-publish-feedback--err {
+  background: #ffebe6;
+  color: #bf2600;
+}
+
+.prism-pr-details {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.prism-pr-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.prism-pr-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: #5e6c84;
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+
+.prism-pr-desc {
+  color: #172b4d;
+  margin: 6px 0;
+  white-space: pre-wrap;
+}
+
+.prism-warning-line {
+  color: #ff8b00;
+  font-size: 11px;
+  margin: 2px 0;
+}
+
+.prism-meter-segment--active {
+  background: #0052cc;
+}
