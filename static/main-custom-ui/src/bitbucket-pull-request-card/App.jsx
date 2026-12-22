@@ -54,7 +54,33 @@ function FindingItem({ finding }) {
       <p className="prism-finding-explanation">{finding.explanation}</p>
       {finding.evidence && (
         <pre className="prism-finding-evidence">{finding.evidence}</pre>
+      )}      {Array.isArray(finding.affectedFilePaths) && finding.affectedFilePaths.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '6px',
+            marginTop: '8px',
+            marginBottom: '6px',
+          }}
+        >
+          {finding.affectedFilePaths.slice(0, 6).map((filePath) => (
+            <code
+              key={filePath}
+              className="prism-mono"
+              style={{
+                fontSize: '11px',
+                padding: '2px 6px',
+                borderRadius: '4px',
+                background: 'rgba(148, 163, 184, 0.16)',
+              }}
+            >
+              {filePath}
+            </code>
+          ))}
+        </div>
       )}
+
       <div className="prism-finding-meta">
         {finding.sourceUrl && (
           <a
@@ -310,7 +336,61 @@ function App() {
                 Source: {dim.source}
               </div>
               <p className="prism-dimension-desc">{dim.description}</p>
-              <div className="prism-dimension-slot">{dim.placeholder}</div>
+               <div className="prism-dimension-slot">
+                {(() => {
+                  const match =
+                    dim.id === 'operational-risk' && typeof dim.placeholder === 'string'
+                      ? dim.placeholder.match(/Risk:\s*(\d+)\/100\s*\((LOW|MEDIUM|HIGH)\)/i)
+                      : null;
+                  if (!match) return dim.placeholder;
+
+                  const score = Number(match[1]);
+                  const level = match[2].toUpperCase();
+                  const color =
+                    level === 'HIGH' ? '#dc2626' : level === 'MEDIUM' ? '#d97706' : '#16a34a';
+
+                  return (
+                    <div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                          marginBottom: '6px',
+                        }}
+                      >
+                        <span
+                          className="prism-mono"
+                          style={{ fontSize: '11px', fontWeight: 700, color }}
+                        >
+                          OPERATIONAL RISK: {score}/100 ({level})
+                        </span>
+                      </div>
+                      <div
+                        style={{
+                          height: '6px',
+                          width: '100%',
+                          background: 'rgba(148, 163, 184, 0.25)',
+                          borderRadius: '999px',
+                          overflow: 'hidden',
+                          marginBottom: '6px',
+                        }}
+                      >
+                        <div
+                          style={{
+                            height: '100%',
+                            width: `${Math.min(100, Math.max(0, score))}%`,
+                            background: color,
+                            transition: 'width 0.3s ease',
+                          }}
+                        />
+                      </div>
+                      <span>{dim.placeholder}</span>
+                    </div>
+                  );
+                })()}
+              </div>
             </article>
           ))}
         </div>

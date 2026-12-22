@@ -509,125 +509,95 @@ function analyzeArchitectureCheck(prContext, confluenceResult) {
 }
 
 function analyzeOperationalRisk(prContext, jsmResult) {
-
   const findings = [];
-
   const changedPaths = (prContext.changedFiles || []).map((f) => f.path);
 
   if (jsmResult.status === 'permission_denied' || jsmResult.status === 'unavailable') {
-
     findings.push(
-
       createFinding({
-
         id: 'OPS-JSM-UNAVAILABLE',
-
         dimension: 'operational-risk',
-
         severity: 'Medium',
-
         title: `JSM integration ${jsmResult.status.replace('_', ' ')}`,
-
         explanation: 'PRISM could not retrieve JSM service desks or active incidents. Missing information is not a pass.',
-
         evidence: jsmResult.errors.map((e) => e.message).join('; '),
-
         sourceSystem: 'JSM',
-
         recommendation: 'Verify Jira Service Management permissions and scopes.',
-
         confidence: 'high',
-
         analysisStatus: 'unavailable',
-
       })
-
     );
-
     return { status: jsmResult.status, summary: 'JSM data unavailable.', findings };
-
   }
 
-  if (jsmResult.relevantIncidents.length > 0) {
-
-    for (const inc of jsmResult.relevantIncidents) {
-
-      findings.push(
-
-        createFinding({
-
-          id: `OPS-INCIDENT-${inc.key}`,
-
-          dimension: 'operational-risk',
-
-          severity: 'High',
-
-          title: `Active incident ${inc.key} may affect this PR`,
-
-          explanation: `Unresolved incident "${inc.summary}" (Status: ${inc.status || 'Open'}, Priority: ${inc.priority || 'Unspecified'}) overlaps with this PR.`,
-
-          evidence: inc.relevanceReasons.join('; '),
-
-          sourceSystem: 'JSM',
-
-          sourceRecordId: inc.key,
-
-          sourceUrl: inc.url,
-
-          affectedFilePaths: changedPaths.slice(0, 5),
-
-          recommendation: 'Coordinate with the incident commander before merging changes to affected services.',
-
-          confidence: 'high',
-
-          analysisStatus: 'evaluated',
-
-        })
-
-      );
-
-    }
-
-  } else {
-
-    findings.push(
-
-      createFinding({
-
-        id: 'OPS-NO-RELEVANT-INCIDENTS',
-
-        dimension: 'operational-risk',
-
-        severity: 'Informational',
-
-        title: 'No active JSM incidents matched this PR',
-
-        explanation: `Checked ${jsmResult.activeIncidents.length} active incident(s) and ${jsmResult.serviceDesks.length} service desk(s); none matched this PR's components or repository.`,
-
-        sourceSystem: 'JSM',
-
-        recommendation: 'Proceed with standard deployment checks.',
-
-        confidence: 'medium',
-
-        analysisStatus: 'evaluated',
-
-      })
-
-    );
-
-  }
-
-  return {
-
-    status: 'evaluated',
-
-    summary: `Checked ${jsmResult.activeIncidents.length} active incident(s).`,
-
-    findings,
-
+  const severityByPriority = {
+    highest: 'High',
+    critical: 'High',
+    p1: 'High',
+    high: 'High',
+    p2: 'High',
+    medium: 'Medium',
+    p3: 'Medium',
+    low: 'Low',
+    lowest: 'Low',
   };
 
+  if (jsmResult.relevantIncidents.length > 0) {
+    for (const inc of jsmResult.relevantIncidents) {
+      const priorityKey = (inc.priority || '').toLowerCase();
+      const mappedSeverity = severityByPriority[priorityKey] || 'High';
+      const matchedFiles =
+        Array.isArray(inc.matchedFiles) && inc.matchedFiles.length > 0
+          ? inc.matchedFiles
+          : changedPaths.slice(0, 5);
+      const matchedKeywordsText =
+        Array.isArray(inc.matchedKeywords) && inc.matchedKeywords.length > 0
+          ? ` | Matched keywords: ${inc.matchedKeywords.join(', ')}`
+          : '';
+
+      findings.push(
+        createFinding({
+          id: `OPS-INCIDENT-${inc.key}`,
+          dimension: 'operational-risk',
+          severity: mappedSeverity,
+          title: `Active incident ${inc.key} may affect this PR`,
+          explanation: `Unresolved incident "${inc.summary}" (Status: ${inc.status || 'Open'}, Priority: ${inc.priority || 'Unspecified'}) overlaps with this PR.`,
+          evidence: `${(inc.relevanceReasons || []).join('; ')}${matchedKeywordsText}`,
+          sourceSystem: 'JSM',
+          sourceRecordId: inc.key,
+          sourceUrl: inc.url,
+          affectedFilePaths: matchedFiles,
+          recommendation:
+            inc.recommendation ||
+            'Coordinate with the incident commander before merging changes to affected services.',
+          confidence: (inc.confidence || 'high').toLowerCase(),
+          analysisStatus: 'evaluated',
+        })
+      );
+    }
+  } else {
+    findings.push(
+      createFinding({
+        id: 'OPS-NO-RELEVANT-INCIDENTS',
+        dimension: 'operational-risk',
+        severity: 'Informational',
+        title: 'No active JSM incidents matched this PR',
+        explanation: `Checked ${jsmResult.activeIncidents.length} active incident(s) and ${jsmResult.serviceDesks.length} service desk(s); none matched this PR's changed files, labels, components, title, or repository.`,
+        sourceSystem: 'JSM',
+        recommendation: 'Proceed with standard deployment checks.',
+        confidence: 'medium',
+        analysisStatus: 'evaluated',
+      })
+    );
+  }
+
+  const risk = jsmResult.operationalRisk || { riskScore: 0, level: 'LOW', summary: '' };
+
+  return {
+    status: 'evaluated',
+    summary: `Checked ${jsmResult.activeIncidents.length} active incident(s) • Risk: ${risk.riskScore}/100 (${risk.level}).${risk.summary ? ` ${risk.summary}` : ''}`,
+    findings,
+  };
 }
 
 /**
