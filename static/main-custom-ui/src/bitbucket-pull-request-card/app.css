@@ -19,6 +19,7 @@ body {
 /* ---------- Design tokens ---------- */
 
 .prism-console {
+  box-sizing: border-box;
   --canvas: #f7f2e7;
   --surface: #fdfbf6;
   --inset: #efe9db;
