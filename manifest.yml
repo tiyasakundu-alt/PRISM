@@ -12,6 +12,10 @@ resources:
   - key: main-custom-ui
     path: static/main-custom-ui/build
 permissions:
+  external:
+    fetch:
+      backend:
+       - address: 'https://generativelanguage.googleapis.com'
   scopes:
     - read:pullrequest:bitbucket
     - write:pullrequest:bitbucket

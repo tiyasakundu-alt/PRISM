@@ -7,7 +7,7 @@
   },
   "dependencies": {
     "@forge/api": "^6.0.0",
-    "@forge/resolver": "^2.0.0"
-  },
-  "devDependencies": {}
+    "@forge/resolver": "^2.0.0",
+    "@google/genai": "^3.12.0"
+  }
 }

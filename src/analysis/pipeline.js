@@ -5,6 +5,7 @@ import { getJiraIssues } from '../integrations/jira.js';
 import { getRelevantConfluenceDocs } from '../integrations/confluence.js';
 
 import { getRelevantJsmContext } from '../integrations/jsm.js';
+import { analyzeWithGemini } from './gemini.js';
 
 function createFinding({
 
@@ -690,14 +691,37 @@ export async function runPrismAnalysis(apiClient, contextParams) {
 
   const opsAnalysis = analyzeOperationalRisk(prContext, jsmResult);
 
+  const aiAnalysis = await analyzeWithGemini({
+    prContext,
+    jiraResult,
+    confluenceResult,
+  });
+
+  const enhancedSpecAnalysis = {
+    ...specAnalysis,
+    findings: deduplicateFindings([
+      ...specAnalysis.findings,
+      ...aiAnalysis.findings.filter(
+        (finding) => finding.dimension === 'specification-alignment',
+      ),
+    ]),
+  };
+
+  const enhancedArchAnalysis = {
+    ...archAnalysis,
+    findings: deduplicateFindings([
+      ...archAnalysis.findings,
+      ...aiAnalysis.findings.filter(
+        (finding) => finding.dimension === 'architecture-check',
+      ),
+    ]),
+  };
+
+  // Member 3 operational-risk analysis remains unchanged.
   const findings = deduplicateFindings([
-
-    ...specAnalysis.findings,
-
-    ...archAnalysis.findings,
-
+    ...enhancedSpecAnalysis.findings,
+    ...enhancedArchAnalysis.findings,
     ...opsAnalysis.findings,
-
   ]);
 
   const integrationEntries = [
@@ -726,9 +750,9 @@ export async function runPrismAnalysis(apiClient, contextParams) {
 
   const dimensions = [
 
-    { id: 'specification-alignment', name: 'SPECIFICATION ALIGNMENT', source: 'Jira', ...specAnalysis },
+    { id: 'specification-alignment', name: 'SPECIFICATION ALIGNMENT', source: 'Jira', ...enhancedSpecAnalysis },
 
-    { id: 'architecture-check', name: 'ARCHITECTURE CHECK', source: 'Confluence', ...archAnalysis },
+    { id: 'architecture-check', name: 'ARCHITECTURE CHECK', source: 'Confluence', ...enhancedArchAnalysis },
 
     { id: 'operational-risk', name: 'OPERATIONAL RISK', source: 'Jira Service Management', ...opsAnalysis },
 
@@ -784,6 +808,8 @@ export async function runPrismAnalysis(apiClient, contextParams) {
 
     ...jsmResult.warnings,
 
+    ...aiAnalysis.warnings,
+
   ];
 
   return {
@@ -805,6 +831,11 @@ export async function runPrismAnalysis(apiClient, contextParams) {
     dimensions,
 
     findings,
+
+    aiAnalysis: {
+      status: aiAnalysis.status,
+      findingCount: aiAnalysis.findings.length,
+    },
 
     shipConfidence: {
 
